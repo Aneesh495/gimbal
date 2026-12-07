@@ -11,6 +11,7 @@ TEST_BINS = \
 	bin/test_vector_matrix \
 	bin/test_quaternion \
 	bin/test_foc \
+	bin/test_biquad \
 	bin/test_ekf \
 	bin/test_closed_loop \
 	bin/test_edge_cases \
@@ -38,6 +39,9 @@ bin/test_quaternion: tests/unit/test_quaternion.c | bin
 bin/test_foc: tests/unit/test_foc.c | bin
 	$(CC) $(CFLAGS) $< $(XC_FLAG) xc/core/fixed_math.xc xc/foc/clarke_park.xc xc/foc/svpwm.xc xc/foc/current_loop.xc -o $@ $(LDFLAGS)
 
+bin/test_biquad: tests/unit/test_biquad.c | bin
+	$(CC) $(CFLAGS) $< $(XC_FLAG) xc/core/fixed_math.xc xc/sensors/biquad_filter.xc xc/sensors/notch_bank.xc -o $@ $(LDFLAGS)
+
 bin/test_ekf: tests/unit/test_ekf.c | bin
 	$(CC) $(CFLAGS) $< $(XC_FLAG) xc/core/fixed_math.xc xc/core/vector3.xc xc/core/matrix3x3.xc xc/core/quaternion.xc xc/estimation/es_ekf.xc xc/estimation/ekf_covariance.xc -o $@ $(LDFLAGS)
 
@@ -56,10 +60,11 @@ test: $(TEST_BINS)
 	@./bin/test_vector_matrix
 	@./bin/test_quaternion
 	@./bin/test_foc
+	@./bin/test_biquad
 	@./bin/test_ekf
 	@./bin/test_closed_loop
 	@./bin/test_edge_cases
-	@echo "All 7 verification suites passed with zero failures."
+	@echo "All 8 verification suites passed with zero failures."
 
 sim: $(SIM_BIN)
 	@./$(SIM_BIN)

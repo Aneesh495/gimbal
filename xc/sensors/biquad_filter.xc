@@ -6,6 +6,14 @@
 #include "sensors.h"
 #include "fixed_math.h"
 
+/* Convert a normalized float coefficient to Q4.28, saturating at the format limits. */
+static int32_t biquad_coef(float c) {
+    float scaled = c * (float)(1L << BIQUAD_COEF_SHIFT);
+    if (scaled >= 2147483520.0f) return INT32_MAX;
+    if (scaled <= -2147483648.0f) return INT32_MIN;
+    return (int32_t)(scaled >= 0.0f ? scaled + 0.5f : scaled - 0.5f);
+}
+
 void biquad_init_notch(biquad_df2t_t *filter, q16_t f0_hz, q16_t bw_hz, q16_t fs_hz) {
     if (!filter || fs_hz <= 0) return;
     
@@ -31,12 +39,12 @@ void biquad_init_notch(biquad_df2t_t *filter, q16_t f0_hz, q16_t bw_hz, q16_t fs
     float a1 = -2.0f * cos_w0;
     float a2 = 1.0f - alpha;
     
-    /* Normalize by a0 and convert to Q31 */
-    filter->b0 = (q31_t)((b0 / a0) * 2147483648.0f);
-    filter->b1 = (q31_t)((b1 / a0) * 2147483648.0f);
-    filter->b2 = (q31_t)((b2 / a0) * 2147483648.0f);
-    filter->a1 = (q31_t)((a1 / a0) * 2147483648.0f);
-    filter->a2 = (q31_t)((a2 / a0) * 2147483648.0f);
+    /* Normalize by a0 and convert to Q4.28 */
+    filter->b0 = biquad_coef(b0 / a0);
+    filter->b1 = biquad_coef(b1 / a0);
+    filter->b2 = biquad_coef(b2 / a0);
+    filter->a1 = biquad_coef(a1 / a0);
+    filter->a2 = biquad_coef(a2 / a0);
     
     filter->s1 = 0;
     filter->s2 = 0;
@@ -64,37 +72,40 @@ void biquad_init_lowpass(biquad_df2t_t *filter, q16_t fc_hz, q16_t q_factor, q16
     float a1 = -2.0f * cos_w0;
     float a2 = 1.0f - alpha;
     
-    filter->b0 = (q31_t)((b0 / a0) * 2147483648.0f);
-    filter->b1 = (q31_t)((b1 / a0) * 2147483648.0f);
-    filter->b2 = (q31_t)((b2 / a0) * 2147483648.0f);
-    filter->a1 = (q31_t)((a1 / a0) * 2147483648.0f);
-    filter->a2 = (q31_t)((a2 / a0) * 2147483648.0f);
+    filter->b0 = biquad_coef(b0 / a0);
+    filter->b1 = biquad_coef(b1 / a0);
+    filter->b2 = biquad_coef(b2 / a0);
+    filter->a1 = biquad_coef(a1 / a0);
+    filter->a2 = biquad_coef(a2 / a0);
     
     filter->s1 = 0;
     filter->s2 = 0;
 }
 
 q16_t biquad_process_sample(biquad_df2t_t *filter, q16_t input) {
-    /* Convert Q16 input to Q31 */
-    q31_t in_q31 = input << 15;
-    
-    /* Direct Form II Transposed:
+    /*
+     * Direct Form II Transposed:
      * y[n] = b0*x[n] + s1[n-1]
      * s1[n] = b1*x[n] - a1*y[n] + s2[n-1]
      * s2[n] = b2*x[n] - a2*y[n]
+     *
+     * x is Q16 and coefficients are Q4.28, so b*x and the states are Q44.
+     * The feedback path uses y in Q20 (4 extra fraction bits over the Q16
+     * output) to keep low-cutoff filters free of quantization limit cycles
+     * while leaving 64-bit headroom for outputs up to about +/-8000.
      */
-    int64_t b0_x = ((int64_t)filter->b0 * in_q31) >> 31;
-    q31_t y_q31 = (q31_t)(b0_x + filter->s1);
-    
-    int64_t b1_x = ((int64_t)filter->b1 * in_q31) >> 31;
-    int64_t a1_y = ((int64_t)filter->a1 * y_q31) >> 31;
-    filter->s1 = (q31_t)(b1_x - a1_y + filter->s2);
-    
-    int64_t b2_x = ((int64_t)filter->b2 * in_q31) >> 31;
-    int64_t a2_y = ((int64_t)filter->a2 * y_q31) >> 31;
-    filter->s2 = (q31_t)(b2_x - a2_y);
-    
-    return (q16_t)(y_q31 >> 15);
+    const int extra = BIQUAD_COEF_SHIFT - 4; /* Q44 -> Q20 */
+    int64_t x = (int64_t)input;
+    int64_t y_q44 = (int64_t)filter->b0 * x + filter->s1;
+    int64_t y_q20 = y_q44 >> extra;
+
+    filter->s1 = (int64_t)filter->b1 * x - (((int64_t)filter->a1 * y_q20) >> 4) + filter->s2;
+    filter->s2 = (int64_t)filter->b2 * x - (((int64_t)filter->a2 * y_q20) >> 4);
+
+    int64_t y_q16 = y_q20 >> 4;
+    if (y_q16 > INT32_MAX) return INT32_MAX;
+    if (y_q16 < INT32_MIN) return INT32_MIN;
+    return (q16_t)y_q16;
 }
 
 void biquad_reset(biquad_df2t_t *filter) {

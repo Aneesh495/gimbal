@@ -76,7 +76,7 @@ flowchart TD
 ### Multi-Rate Sensor Acquisition & Signal Conditioning (Tile 0)
 * Dual-Lane IMU Architecture: Redundant 6-axis IMU burst reads over 10 MHz SPI with hardware chip-select assertions.
 * BiSS-C Protocol Engine: 26-bit optical absolute angle decoding with inverted 6-bit CRC validation (polynomial x^6 + x + 1).
-* Direct Form II Transposed Biquad Filter Bank: 64-bit accumulators in Q31 precision for lowpass and anti-resonance notch filtering.
+* Direct Form II Transposed Biquad Filter Bank: Q4.28 coefficients with 64-bit state registers, so Q16 inputs in engineering units (e.g. 9.81 m/s^2) filter without wrapping. Used for the accel lowpass and the anti-resonance notch bank.
 * Adaptive Mechanical Notch Filters: Suppresses airframe resonant frequencies (180 Hz, 320 Hz) with dynamic frequency tracking.
 
 ### Trajectory Generation & Optical Tracking (Tile 3)
@@ -126,7 +126,7 @@ python3 tools/telemetry_viewer.py
 * Attitude Estimator Latency: < 1.8 us per cycle (target: 1,000 us at 1 kHz).
 * Disturbance Rejection: 68.2 dB sightline attenuation under carrier airframe buffet.
 * Pointing Jitter: 0.1 urad RMS under nominal flight conditions.
-* Test Coverage: 7/7 verification suites passing with zero defects.
+* Test Coverage: 8/8 verification suites passing with zero defects.
 
 ## 5. License
 
