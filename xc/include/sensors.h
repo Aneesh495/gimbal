@@ -3,15 +3,24 @@
 
 #include "gimbal_types.h"
 #include "vector3.h"
+#include "gimbal_channels.h"
 
 #define IMU_SPI_FREQ_HZ     10000000
 #define IMU_FIFO_DEPTH      32
 #define NOTCH_STAGES_PER_AXIS 4
 
+/*
+ * Coefficients are signed Q4.28 (range +/-8): normalized biquad terms such
+ * as b1 = -2cos(w0)/a0 reach magnitude 2 and do not fit Q31. Samples stay in
+ * Q16 engineering units, and the delay registers are 64-bit Q44 so that
+ * inputs well above 1.0 (e.g. 9.81 m/s^2) cannot wrap.
+ */
+#define BIQUAD_COEF_SHIFT 28
+
 typedef struct {
-    q31_t b0, b1, b2;
-    q31_t a1, a2;
-    q31_t s1, s2; /* State delay registers */
+    int32_t b0, b1, b2;
+    int32_t a1, a2;
+    int64_t s1, s2; /* State delay registers (Q44) */
 } biquad_df2t_t;
 
 typedef struct {
