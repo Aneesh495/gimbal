@@ -4,6 +4,7 @@
  */
 
 #include "fdir.h"
+#include "fixed_math.h"
 #include <stdbool.h>
 
 bool run_fdir_bench(void) {

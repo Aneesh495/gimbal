@@ -15,9 +15,10 @@ TEST_BINS = \
 	bin/test_ekf \
 	bin/test_closed_loop \
 	bin/test_edge_cases \
+	bin/test_fdir_bench \
 	bin/test_runner
 
-.PHONY: all test sim lint bench clean
+.PHONY: all test check-xc sim lint bench clean
 
 all: $(SIM_BIN) $(TEST_BINS)
 
@@ -51,10 +52,21 @@ bin/test_closed_loop: tests/integration/test_closed_loop.c $(SIM_SRCS) | bin
 bin/test_edge_cases: tests/regression/test_edge_cases.c | bin
 	$(CC) $(CFLAGS) $< $(XC_FLAG) xc/core/fixed_math.xc xc/core/vector3.xc xc/core/matrix3x3.xc xc/core/quaternion.xc xc/kinematics/gimbal_kinematics.xc xc/fdir/limit_checker.xc xc/fdir/health_monitor.xc -o $@ $(LDFLAGS)
 
+bin/test_fdir_bench: tests/unit/test_fdir_bench.c | bin
+	$(CC) $(CFLAGS) $< $(XC_FLAG) xc/tests/test_fdir_bench.xc xc/fdir/*.xc xc/core/fixed_math.xc -o $@ $(LDFLAGS)
+
+# Compile every XC module as C so a missing include or declaration in a module
+# that no test links (sensors, missions, system tiles) still fails the build.
+XC_SRCS = $(wildcard xc/*/*.xc)
+
+check-xc:
+	@for f in $(XC_SRCS); do $(CC) $(CFLAGS) -Werror=implicit-function-declaration -fsyntax-only $(XC_FLAG) $$f || exit 1; done
+	@echo "All $(words $(XC_SRCS)) XC modules compile."
+
 bin/test_runner: tests/test_runner.c | bin
 	$(CC) $(CFLAGS) $< -o $@
 
-test: $(TEST_BINS)
+test: check-xc $(TEST_BINS)
 	@echo "Executing Unit and Integration Test Suites..."
 	@./bin/test_fixed_math
 	@./bin/test_vector_matrix
@@ -64,7 +76,8 @@ test: $(TEST_BINS)
 	@./bin/test_ekf
 	@./bin/test_closed_loop
 	@./bin/test_edge_cases
-	@echo "All 8 verification suites passed with zero failures."
+	@./bin/test_fdir_bench
+	@echo "All 9 verification suites passed with zero failures."
 
 sim: $(SIM_BIN)
 	@./$(SIM_BIN)
