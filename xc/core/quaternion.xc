@@ -240,10 +240,12 @@ vec3_q16_t quat_error_vector(quat_q16_t q_target, quat_q16_t q_current) {
         q_err.y = -q_err.y;
         q_err.z = -q_err.z;
     }
-    /* Small angle approximation: delta_theta = 2 * (x, y, z) */
+    /* Small angle approximation: delta_theta = 2 * (x, y, z). Multiply, not
+     * shift: left-shifting a negative component is undefined behaviour. The
+     * components of a unit quaternion are at most 1.0, so this cannot overflow. */
     vec3_q16_t out;
-    out.x = q_err.x << 1;
-    out.y = q_err.y << 1;
-    out.z = q_err.z << 1;
+    out.x = q_err.x * 2;
+    out.y = q_err.y * 2;
+    out.z = q_err.z * 2;
     return out;
 }
