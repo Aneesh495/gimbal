@@ -49,17 +49,25 @@ q16_t q16_sub(q16_t a, q16_t b) {
     return (q16_t)diff;
 }
 
+/* Clamp a 64-bit intermediate into the int32 range, matching q16_add/q16_sub. */
+static int32_t sat_i32(int64_t v) {
+    if (v > 2147483647LL) return 2147483647;
+    if (v < -2147483648LL) return -2147483648;
+    return (int32_t)v;
+}
+
 q16_t q16_mul(q16_t a, q16_t b) {
     int64_t prod = ((int64_t)a * (int64_t)b) + FIXED_Q16_HALF;
-    return (q16_t)(prod >> FIXED_Q16_SHIFT);
+    return sat_i32(prod >> FIXED_Q16_SHIFT);
 }
 
 q16_t q16_div(q16_t a, q16_t b) {
     if (b == 0) {
         return (a >= 0) ? 2147483647 : -2147483648;
     }
-    int64_t num = ((int64_t)a) << FIXED_Q16_SHIFT;
-    return (q16_t)(num / b);
+    /* Multiply rather than shift: left-shifting a negative value is undefined. */
+    int64_t num = (int64_t)a * FIXED_Q16_ONE;
+    return sat_i32(num / b);
 }
 
 q16_t q16_clamp(q16_t val, q16_t min_val, q16_t max_val) {
@@ -183,8 +191,9 @@ q16_t q16_cordic_atan2(q16_t y, q16_t x) {
 }
 
 q31_t q31_mul(q31_t a, q31_t b) {
+    /* (-1.0) * (-1.0) = +1.0 is not representable in Q31; saturate it. */
     int64_t prod = ((int64_t)a * (int64_t)b) >> 31;
-    return (q31_t)prod;
+    return sat_i32(prod);
 }
 
 q31_t q31_add_sat(q31_t a, q31_t b) {

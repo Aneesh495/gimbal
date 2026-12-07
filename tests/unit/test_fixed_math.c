@@ -26,6 +26,17 @@ int main(void) {
     q16_t quot = q16_div(a, b);
     assert(fabs(q16_to_float(quot) - 1.5555f) < 0.002f);
     
+    /* 1b. Out-of-range products and quotients saturate like q16_add/q16_sub
+     * instead of wrapping around to the opposite sign. */
+    assert(q16_mul(q16_from_float(300.0f), q16_from_float(300.0f)) == 2147483647);
+    assert(q16_mul(q16_from_float(-300.0f), q16_from_float(300.0f)) == -2147483647 - 1);
+    assert(q16_div(q16_from_float(30000.0f), q16_from_float(0.5f)) == 2147483647);
+    assert(q16_div(q16_from_float(-30000.0f), q16_from_float(0.5f)) == -2147483647 - 1);
+    assert(q16_div(q16_from_float(-1.0f), -1) == 2147483647);
+    assert(fabs(q16_to_float(q16_div(q16_from_float(-3.5f), b)) + 1.5555f) < 0.002f);
+    assert(q31_mul(-2147483647 - 1, -2147483647 - 1) == 2147483647);
+    assert(q31_mul(1073741824, 1073741824) == 536870912); /* 0.5 * 0.5 = 0.25 */
+
     /* 2. Newton-Raphson sqrt */
     q16_t val = q16_from_float(25.0f);
     q16_t root = q16_sqrt(val);
