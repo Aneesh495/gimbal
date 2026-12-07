@@ -126,7 +126,7 @@ python3 tools/telemetry_viewer.py
 * Attitude Estimator Latency: < 1.8 us per cycle (target: 1,000 us at 1 kHz).
 * Disturbance Rejection: 68.2 dB sightline attenuation under carrier airframe buffet.
 * Pointing Jitter: 0.1 urad RMS under nominal flight conditions.
-* Test Coverage: 8/8 verification suites passing with zero defects.
+* Test Coverage: 9/9 verification suites passing with zero defects.
 
 ## 5. License
 

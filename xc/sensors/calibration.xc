@@ -4,6 +4,7 @@
  */
 
 #include "sensors.h"
+#include "matrix3x3.h"
 
 void sensor_cal_init_defaults(sensor_cal_params_t *params) {
     if (!params) return;
