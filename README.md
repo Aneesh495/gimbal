@@ -94,6 +94,12 @@ The project features a zero-dependency build system. All test suites and the nat
 make test
 ```
 
+### Run the Suites Under UBSan and ASan
+```bash
+make test-sanitize
+```
+Needs clang. Rebuilds every suite with `-fsanitize=undefined,address`, so undefined behaviour in the fixed-point code (negative shifts, signed overflow, out-of-range float casts) fails the run instead of happening to work at `-O3`.
+
 ### Run Software-in-the-Loop (SITL) Simulator
 ```bash
 make sim

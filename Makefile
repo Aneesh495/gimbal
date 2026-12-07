@@ -18,7 +18,7 @@ TEST_BINS = \
 	bin/test_fdir_bench \
 	bin/test_runner
 
-.PHONY: all test check-xc sim lint bench clean
+.PHONY: all test test-sanitize check-xc sim lint bench clean
 
 all: $(SIM_BIN) $(TEST_BINS)
 
@@ -78,6 +78,17 @@ test: check-xc $(TEST_BINS)
 	@./bin/test_edge_cases
 	@./bin/test_fdir_bench
 	@echo "All 9 verification suites passed with zero failures."
+
+# Rebuild and run every suite under UBSan and ASan, so undefined behaviour
+# (negative shifts, signed overflow, bad float-to-int casts) fails the run
+# instead of happening to work at -O3. Cleans before and after so the
+# instrumented binaries never stand in for the normal ones.
+SAN_FLAGS = -O1 -g -fno-omit-frame-pointer -fsanitize=undefined,address -fno-sanitize-recover=undefined
+
+test-sanitize:
+	@$(MAKE) --no-print-directory clean >/dev/null
+	@$(MAKE) --no-print-directory test CC=clang CFLAGS="$(SAN_FLAGS) -Wall -Wextra -std=c99 -I./xc/include -I./sim/include" LDFLAGS="-lm $(SAN_FLAGS)"; \
+	status=$$?; $(MAKE) --no-print-directory clean >/dev/null; exit $$status
 
 sim: $(SIM_BIN)
 	@./$(SIM_BIN)
